@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 //   VITE_SUPABASE_URL=...
 //   VITE_SUPABASE_ANON_KEY=...
 // Bu değerler girilene kadar `supabase` null kalır ve site/admin mock
-// veriyle çalışmaya devam eder (bkz. Home.jsx, Admin.jsx).
+// veriyle çalışmaya devam eder (bkz. fetchSiteData.js, Admin.jsx).
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || ''
 
@@ -13,8 +13,8 @@ export const supabase = supabaseUrl && supabaseAnonKey
   : null
 
 // --- works -------------------------------------------------------------
-// tablo: works (id uuid pk, title text, year int, material text, dims text,
-//               image text, is_latest boolean, sort_order int, created_at timestamptz)
+// tablo: works (id bigint identity pk, title, year, material, dims,
+//               image_url, sort_order, created_at) — bkz. supabase_setup.sql
 
 export async function fetchWorks() {
   const { data, error } = await supabase
@@ -25,19 +25,16 @@ export async function fetchWorks() {
   return data
 }
 
-export async function fetchLatestWork() {
-  const { data, error } = await supabase
-    .from('works')
-    .select('*')
-    .eq('is_latest', true)
-    .limit(1)
-    .maybeSingle()
-  if (error) throw error
-  return data
-}
-
+// id varsa güncelleme, yoksa ekleme yapar (id "generated always as
+// identity" olduğu için yeni satırda gönderilmemeli).
 export async function saveWork(work) {
-  const { data, error } = await supabase.from('works').upsert(work).select().single()
+  const { id, _key, ...payload } = work
+  if (id) {
+    const { data, error } = await supabase.from('works').update(payload).eq('id', id).select().single()
+    if (error) throw error
+    return data
+  }
+  const { data, error } = await supabase.from('works').insert(payload).select().single()
   if (error) throw error
   return data
 }
@@ -48,8 +45,8 @@ export async function deleteWork(id) {
 }
 
 // --- exhibitions ---------------------------------------------------------
-// tablo: exhibitions (id uuid pk, year int, title text, location text,
-//                      sort_order int, created_at timestamptz)
+// tablo: exhibitions (id bigint identity pk, year, title, location,
+//                      sort_order, created_at)
 
 export async function fetchExhibitions() {
   const { data, error } = await supabase
@@ -61,7 +58,13 @@ export async function fetchExhibitions() {
 }
 
 export async function saveExhibition(exhibition) {
-  const { data, error } = await supabase.from('exhibitions').upsert(exhibition).select().single()
+  const { id, _key, ...payload } = exhibition
+  if (id) {
+    const { data, error } = await supabase.from('exhibitions').update(payload).eq('id', id).select().single()
+    if (error) throw error
+    return data
+  }
+  const { data, error } = await supabase.from('exhibitions').insert(payload).select().single()
   if (error) throw error
   return data
 }
@@ -72,28 +75,21 @@ export async function deleteExhibition(id) {
 }
 
 // --- site_settings ---------------------------------------------------------
-// tablo: site_settings (id int pk, tek satır id=1, about_text text,
-//                        contact_email text, contact_instagram text,
-//                        contact_whatsapp text, contact_location text)
+// tablo: site_settings (key text pk, value text) — key/value satırları:
+// about_text, contact_email, contact_instagram, contact_whatsapp,
+// contact_location, hero_title, hero_year, hero_material, hero_dims,
+// hero_image_url
 
 export async function fetchSiteSettings() {
-  const { data, error } = await supabase
-    .from('site_settings')
-    .select('*')
-    .eq('id', 1)
-    .maybeSingle()
+  const { data, error } = await supabase.from('site_settings').select('key, value')
   if (error) throw error
-  return data
+  return Object.fromEntries((data || []).map((row) => [row.key, row.value]))
 }
 
 export async function saveSiteSettings(settings) {
-  const { data, error } = await supabase
-    .from('site_settings')
-    .upsert({ id: 1, ...settings })
-    .select()
-    .single()
+  const rows = Object.entries(settings).map(([key, value]) => ({ key, value: value == null ? '' : String(value) }))
+  const { error } = await supabase.from('site_settings').upsert(rows, { onConflict: 'key' })
   if (error) throw error
-  return data
 }
 
 // --- auth ---------------------------------------------------------

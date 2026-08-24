@@ -24,7 +24,7 @@ export default function WorksGrid({ items }) {
             <div
               style={{
                 aspectRatio: '1 / 1',
-                backgroundImage: `url(${w.image})`,
+                backgroundImage: `url(${w.image_url})`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
                 background: '#ddd',

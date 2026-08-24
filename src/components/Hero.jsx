@@ -6,7 +6,7 @@ export default function Hero({ work }) {
       style={{
         position: 'relative',
         minHeight: '78vh',
-        backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.15), rgba(0,0,0,0.55)), url(${work.image})`,
+        backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.15), rgba(0,0,0,0.55)), url(${work.image_url})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         display: 'flex',

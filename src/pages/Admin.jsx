@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { theme } from '../lib/theme.js'
-import { works as mockWorks, exhibitions as mockExhibitions, about as mockAbout, contact as mockContact } from '../lib/data.js'
+import { works as mockWorks, exhibitions as mockExhibitions, about as mockAbout, contact as mockContact, latestWork as mockHero } from '../lib/data.js'
 import {
   supabase,
   fetchWorks,
@@ -61,8 +61,14 @@ const input = {
 const primaryBtn = { ...sidebarBtn(true), width: 'auto', padding: '8px 16px' }
 const dangerBtn = { ...primaryBtn, background: '#B3261E' }
 
-function newId() {
-  return typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now())
+let tempKeySeq = 0
+function tempKey() {
+  tempKeySeq += 1
+  return `new-${tempKeySeq}`
+}
+
+function keyOf(item) {
+  return item.id ?? item._key
 }
 
 function WorkRow({ work, onSaved, onDeleted }) {
@@ -78,7 +84,7 @@ function WorkRow({ work, onSaved, onDeleted }) {
     setStatus('Kaydediliyor...')
     try {
       const saved = await saveWork(draft)
-      onSaved(saved)
+      onSaved({ ...saved, _key: draft._key })
       setStatus('✓ Kaydedildi')
     } catch (err) {
       setStatus(`Hata: ${err.message}`)
@@ -86,7 +92,8 @@ function WorkRow({ work, onSaved, onDeleted }) {
   }
 
   async function handleDelete() {
-    if (!supabase) { onDeleted(draft.id); return }
+    if (!draft.id) { onDeleted(keyOf(draft)); return }
+    if (!supabase) { onDeleted(keyOf(draft)); return }
     setStatus('Siliniyor...')
     try {
       await deleteWork(draft.id)
@@ -100,15 +107,11 @@ function WorkRow({ work, onSaved, onDeleted }) {
     <div style={card}>
       <input value={draft.title} onChange={(e) => set('title', e.target.value)} placeholder="Başlık" style={{ ...input, display: 'block', width: '100%', marginBottom: 8 }} />
       <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-        <input value={draft.year} onChange={(e) => set('year', e.target.value)} placeholder="Yıl" style={{ ...input, flex: 1 }} />
-        <input value={draft.material} onChange={(e) => set('material', e.target.value)} placeholder="Malzeme" style={{ ...input, flex: 1 }} />
-        <input value={draft.dims} onChange={(e) => set('dims', e.target.value)} placeholder="Ölçü" style={{ ...input, flex: 1 }} />
+        <input value={draft.year ?? ''} onChange={(e) => set('year', e.target.value)} placeholder="Yıl" style={{ ...input, flex: 1 }} />
+        <input value={draft.material ?? ''} onChange={(e) => set('material', e.target.value)} placeholder="Malzeme" style={{ ...input, flex: 1 }} />
+        <input value={draft.dims ?? ''} onChange={(e) => set('dims', e.target.value)} placeholder="Ölçü" style={{ ...input, flex: 1 }} />
       </div>
-      <input value={draft.image} onChange={(e) => set('image', e.target.value)} placeholder="Görsel URL" style={{ ...input, display: 'block', width: '100%', marginBottom: 8 }} />
-      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: theme.muted, marginBottom: 12 }}>
-        <input type="checkbox" checked={Boolean(draft.is_latest)} onChange={(e) => set('is_latest', e.target.checked)} />
-        Ana sayfada "LATEST WORK" olarak öne çıkar
-      </label>
+      <input value={draft.image_url ?? ''} onChange={(e) => set('image_url', e.target.value)} placeholder="Görsel URL" style={{ ...input, display: 'block', width: '100%', marginBottom: 12 }} />
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button style={primaryBtn} onClick={handleSave}>Kaydet</button>
         <button style={dangerBtn} onClick={handleDelete}>Sil</button>
@@ -131,7 +134,7 @@ function ExhibitionRow({ exhibition, onSaved, onDeleted }) {
     setStatus('Kaydediliyor...')
     try {
       const saved = await saveExhibition(draft)
-      onSaved(saved)
+      onSaved({ ...saved, _key: draft._key })
       setStatus('✓ Kaydedildi')
     } catch (err) {
       setStatus(`Hata: ${err.message}`)
@@ -139,7 +142,8 @@ function ExhibitionRow({ exhibition, onSaved, onDeleted }) {
   }
 
   async function handleDelete() {
-    if (!supabase) { onDeleted(draft.id); return }
+    if (!draft.id) { onDeleted(keyOf(draft)); return }
+    if (!supabase) { onDeleted(keyOf(draft)); return }
     setStatus('Siliniyor...')
     try {
       await deleteExhibition(draft.id)
@@ -152,9 +156,9 @@ function ExhibitionRow({ exhibition, onSaved, onDeleted }) {
   return (
     <div style={card}>
       <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-        <input value={draft.year} onChange={(e) => set('year', e.target.value)} placeholder="Yıl" style={{ ...input, width: 90 }} />
+        <input value={draft.year ?? ''} onChange={(e) => set('year', e.target.value)} placeholder="Yıl" style={{ ...input, width: 90 }} />
         <input value={draft.title} onChange={(e) => set('title', e.target.value)} placeholder="Başlık" style={{ ...input, flex: 1 }} />
-        <input value={draft.location} onChange={(e) => set('location', e.target.value)} placeholder="Yer" style={{ ...input, width: 160 }} />
+        <input value={draft.location ?? ''} onChange={(e) => set('location', e.target.value)} placeholder="Yer" style={{ ...input, width: 160 }} />
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button style={primaryBtn} onClick={handleSave}>Kaydet</button>
@@ -169,8 +173,10 @@ export default function Admin() {
   const [tab, setTab] = useState('ana-sayfa')
   const [works, setWorks] = useState(mockWorks)
   const [exhibitions, setExhibitions] = useState(mockExhibitions)
+  const [hero, setHero] = useState(mockHero)
   const [about, setAbout] = useState(mockAbout.text)
   const [contact, setContact] = useState(mockContact)
+  const [heroStatus, setHeroStatus] = useState('')
   const [settingsStatus, setSettingsStatus] = useState('')
   const [loading, setLoading] = useState(Boolean(supabase))
 
@@ -190,6 +196,13 @@ export default function Admin() {
           whatsapp: settings.contact_whatsapp ?? mockContact.whatsapp,
           location: settings.contact_location ?? mockContact.location,
         })
+        setHero({
+          title: settings.hero_title ?? mockHero.title,
+          year: settings.hero_year ?? mockHero.year,
+          material: settings.hero_material ?? mockHero.material,
+          dims: settings.hero_dims ?? mockHero.dims,
+          image_url: settings.hero_image_url ?? mockHero.image_url,
+        })
       }
       setLoading(false)
     }
@@ -198,11 +211,23 @@ export default function Admin() {
   }, [])
 
   function addWork() {
-    setWorks((w) => [...w, { id: newId(), title: '', year: new Date().getFullYear(), material: '', dims: '', image: '', is_latest: false, sort_order: w.length }])
+    setWorks((w) => [...w, { _key: tempKey(), id: null, title: '', year: new Date().getFullYear(), material: '', dims: '', image_url: '', sort_order: w.length }])
   }
 
   function addExhibition() {
-    setExhibitions((ex) => [...ex, { id: newId(), year: new Date().getFullYear(), title: '', location: '', sort_order: ex.length }])
+    setExhibitions((ex) => [...ex, { _key: tempKey(), id: null, year: new Date().getFullYear(), title: '', location: '', sort_order: ex.length }])
+  }
+
+  async function handleSaveHero() {
+    const settings = { hero_title: hero.title, hero_year: hero.year, hero_material: hero.material, hero_dims: hero.dims, hero_image_url: hero.image_url }
+    if (!supabase) { setHeroStatus('Yerel olarak güncellendi (Supabase bağlı değil)'); return }
+    setHeroStatus('Kaydediliyor...')
+    try {
+      await saveSiteSettings(settings)
+      setHeroStatus('✓ Kaydedildi')
+    } catch (err) {
+      setHeroStatus(`Hata: ${err.message}`)
+    }
   }
 
   async function handleSaveSettings() {
@@ -247,10 +272,17 @@ export default function Admin() {
         {!loading && tab === 'ana-sayfa' && (
           <div style={card}>
             <h3 style={{ marginTop: 0 }}>Hero / Son Eser</h3>
-            <p style={{ color: theme.muted, fontSize: 13 }}>
-              Ana sayfada büyük görsel olarak gösterilecek eseri belirlemek için
-              "Eserler" sekmesinde ilgili eserin "Ana sayfada öne çıkar" kutusunu işaretleyip kaydet.
-            </p>
+            <input value={hero.title} onChange={(e) => setHero({ ...hero, title: e.target.value })} placeholder="Başlık" style={{ ...input, display: 'block', width: '100%', marginBottom: 8 }} />
+            <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+              <input value={hero.year ?? ''} onChange={(e) => setHero({ ...hero, year: e.target.value })} placeholder="Yıl" style={{ ...input, flex: 1 }} />
+              <input value={hero.material ?? ''} onChange={(e) => setHero({ ...hero, material: e.target.value })} placeholder="Malzeme" style={{ ...input, flex: 1 }} />
+              <input value={hero.dims ?? ''} onChange={(e) => setHero({ ...hero, dims: e.target.value })} placeholder="Ölçü" style={{ ...input, flex: 1 }} />
+            </div>
+            <input value={hero.image_url ?? ''} onChange={(e) => setHero({ ...hero, image_url: e.target.value })} placeholder="Görsel URL" style={{ ...input, display: 'block', width: '100%', marginBottom: 16 }} />
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <button style={primaryBtn} onClick={handleSaveHero}>Kaydet</button>
+              {heroStatus && <span style={{ fontSize: 12, color: theme.muted }}>{heroStatus}</span>}
+            </div>
           </div>
         )}
 
@@ -258,10 +290,10 @@ export default function Admin() {
           <div>
             {works.map((w) => (
               <WorkRow
-                key={w.id}
+                key={keyOf(w)}
                 work={w}
-                onSaved={(saved) => setWorks((list) => list.map((x) => (x.id === w.id ? saved : x)))}
-                onDeleted={(id) => setWorks((list) => list.filter((x) => x.id !== id))}
+                onSaved={(saved) => setWorks((list) => list.map((x) => (keyOf(x) === keyOf(w) ? saved : x)))}
+                onDeleted={(key) => setWorks((list) => list.filter((x) => keyOf(x) !== key))}
               />
             ))}
             <button style={primaryBtn} onClick={addWork}>+ Yeni Eser</button>
@@ -272,10 +304,10 @@ export default function Admin() {
           <div>
             {exhibitions.map((e) => (
               <ExhibitionRow
-                key={e.id}
+                key={keyOf(e)}
                 exhibition={e}
-                onSaved={(saved) => setExhibitions((list) => list.map((x) => (x.id === e.id ? saved : x)))}
-                onDeleted={(id) => setExhibitions((list) => list.filter((x) => x.id !== id))}
+                onSaved={(saved) => setExhibitions((list) => list.map((x) => (keyOf(x) === keyOf(e) ? saved : x)))}
+                onDeleted={(key) => setExhibitions((list) => list.filter((x) => keyOf(x) !== key))}
               />
             ))}
             <button style={primaryBtn} onClick={addExhibition}>+ Yeni Sergi</button>

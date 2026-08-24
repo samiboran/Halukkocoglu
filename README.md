@@ -29,45 +29,16 @@ react-router-dom, inline style + `src/lib/theme.js` token dosyası, Supabase
 
 ## Supabase kurulumu
 
-Yeni bir Supabase projesi aç (Artı Poz'dan ayrı), aşağıdaki tabloları oluştur,
-sonra `.env` dosyasına (`.env.example`'ı kopyalayıp) URL/anon key'i gir:
+Şema `supabase_setup.sql` içinde (Supabase → SQL Editor'da bir kere çalıştır):
+`works` (id bigint identity, title, year, material, dims, image_url,
+sort_order), `exhibitions` (id bigint identity, year, title, location,
+sort_order), `site_settings` (key/value satırlar — about_text, contact_*,
+hero_*). Üçünde de RLS açık: herkes okuyabilir, sadece `authenticated`
+yazabilir.
 
-```sql
-create table works (
-  id uuid primary key default gen_random_uuid(),
-  title text not null default '',
-  year int,
-  material text,
-  dims text,
-  image text,
-  is_latest boolean not null default false,
-  sort_order int not null default 0,
-  created_at timestamptz not null default now()
-);
-
-create table exhibitions (
-  id uuid primary key default gen_random_uuid(),
-  year int,
-  title text not null default '',
-  location text,
-  sort_order int not null default 0,
-  created_at timestamptz not null default now()
-);
-
-create table site_settings (
-  id int primary key default 1,
-  about_text text,
-  contact_email text,
-  contact_instagram text,
-  contact_whatsapp text,
-  contact_location text
-);
-```
-
-Admin sayfasına giriş için Supabase Auth'ta bir kullanıcı oluştur (email +
-şifre). RLS açıksa `works`/`exhibitions`/`site_settings` için en azından
-public `select`, authenticated `insert/update/delete` politikaları eklemek
-gerekir.
+`.env` dosyasına (`.env.example`'ı kopyalayıp) URL/anon key'i gir. Admin
+girişi için Supabase Auth'ta bir kullanıcı oluştur (email + şifre) —
+`/admin` oturum yoksa `/login`'e yönlendirir.
 
 ## Çalıştırma
 ```
