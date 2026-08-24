@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { theme } from '../lib/theme.js'
 import { works as mockWorks, exhibitions as mockExhibitions, about as mockAbout, contact as mockContact, latestWork as mockHero } from '../lib/data.js'
 import {
@@ -11,6 +11,7 @@ import {
   deleteExhibition,
   fetchSiteSettings,
   saveSiteSettings,
+  uploadToStorage,
   signOut,
 } from '../lib/supabase.js'
 
@@ -71,6 +72,82 @@ function keyOf(item) {
   return item.id ?? item._key
 }
 
+// Sürükle-bırak / tıkla-seç görsel yükleme kutusu — Artı Poz'daki
+// uploadToStorage kalıbıyla aynı: dosya `site-images` bucket'ına yüklenir,
+// public URL geri döner ve onUploaded ile forma yazılır.
+function ImageDropzone({ imageUrl, onUploaded }) {
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState('')
+  const fileInputRef = useRef(null)
+
+  async function handleFile(file) {
+    if (!file) return
+    if (!supabase) { setError('Supabase bağlı değil, görsel yüklenemedi.'); return }
+    setUploading(true)
+    setError('')
+    try {
+      const url = await uploadToStorage(file)
+      onUploaded(url)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div
+        onClick={() => fileInputRef.current?.click()}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => { e.preventDefault(); handleFile(e.dataTransfer.files[0]) }}
+        style={{
+          border: `2px dashed ${theme.border}`,
+          borderRadius: 8,
+          aspectRatio: '4 / 3',
+          maxWidth: 280,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          cursor: 'pointer',
+          overflow: 'hidden',
+          position: 'relative',
+          background: '#fafafa',
+        }}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={(e) => { const file = e.target.files[0]; e.target.value = ''; handleFile(file) }}
+        />
+        {imageUrl ? (
+          <img src={imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        ) : (
+          <span style={{ fontSize: 12, color: theme.muted, padding: 12, textAlign: 'center' }}>
+            Sürükle-bırak veya tıkla
+          </span>
+        )}
+        {uploading && (
+          <div style={{ position: 'absolute', inset: 0, background: 'rgba(255,255,255,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: theme.ink }}>
+            Yükleniyor...
+          </div>
+        )}
+        {imageUrl && !uploading && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onUploaded('') }}
+            style={{ position: 'absolute', top: 6, right: 6, background: '#B3261E', color: '#fff', border: 'none', borderRadius: '50%', width: 22, height: 22, cursor: 'pointer', fontSize: 13, lineHeight: 1 }}
+          >
+            ×
+          </button>
+        )}
+      </div>
+      {error && <div style={{ fontSize: 12, color: '#B3261E', marginTop: 6 }}>{error}</div>}
+    </div>
+  )
+}
+
 function WorkRow({ work, onSaved, onDeleted }) {
   const [draft, setDraft] = useState(work)
   const [status, setStatus] = useState('')
@@ -111,7 +188,7 @@ function WorkRow({ work, onSaved, onDeleted }) {
         <input value={draft.material ?? ''} onChange={(e) => set('material', e.target.value)} placeholder="Malzeme" style={{ ...input, flex: 1 }} />
         <input value={draft.dims ?? ''} onChange={(e) => set('dims', e.target.value)} placeholder="Ölçü" style={{ ...input, flex: 1 }} />
       </div>
-      <input value={draft.image_url ?? ''} onChange={(e) => set('image_url', e.target.value)} placeholder="Görsel URL" style={{ ...input, display: 'block', width: '100%', marginBottom: 12 }} />
+      <ImageDropzone imageUrl={draft.image_url} onUploaded={(url) => set('image_url', url)} />
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button style={primaryBtn} onClick={handleSave}>Kaydet</button>
         <button style={dangerBtn} onClick={handleDelete}>Sil</button>
@@ -278,7 +355,7 @@ export default function Admin() {
               <input value={hero.material ?? ''} onChange={(e) => setHero({ ...hero, material: e.target.value })} placeholder="Malzeme" style={{ ...input, flex: 1 }} />
               <input value={hero.dims ?? ''} onChange={(e) => setHero({ ...hero, dims: e.target.value })} placeholder="Ölçü" style={{ ...input, flex: 1 }} />
             </div>
-            <input value={hero.image_url ?? ''} onChange={(e) => setHero({ ...hero, image_url: e.target.value })} placeholder="Görsel URL" style={{ ...input, display: 'block', width: '100%', marginBottom: 16 }} />
+            <ImageDropzone imageUrl={hero.image_url} onUploaded={(url) => setHero({ ...hero, image_url: url })} />
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <button style={primaryBtn} onClick={handleSaveHero}>Kaydet</button>
               {heroStatus && <span style={{ fontSize: 12, color: theme.muted }}>{heroStatus}</span>}

@@ -92,6 +92,18 @@ export async function saveSiteSettings(settings) {
   if (error) throw error
 }
 
+// --- storage ---------------------------------------------------------
+// bucket: site-images (public) — Artı Poz'daki uploadToStorage ile aynı kalıp.
+
+export async function uploadToStorage(file) {
+  const ext = file.name.split('.').pop()
+  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`
+  const { error } = await supabase.storage.from('site-images').upload(path, file)
+  if (error) throw error
+  const { data } = supabase.storage.from('site-images').getPublicUrl(path)
+  return data.publicUrl
+}
+
 // --- auth ---------------------------------------------------------
 
 export async function signIn(email, password) {
