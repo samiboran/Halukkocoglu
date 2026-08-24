@@ -14,8 +14,10 @@ export default function Navbar() {
     <header
       style={{
         display: 'flex',
+        flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'space-between',
+        gap: 16,
         padding: '20px 32px',
         background: theme.bg,
         borderBottom: `1px solid ${theme.border}`,
@@ -30,7 +32,7 @@ export default function Navbar() {
         </div>
       </div>
 
-      <nav style={{ display: 'flex', gap: 32, alignItems: 'center' }}>
+      <nav style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center' }}>
         <a href="#works" style={linkStyle}>WORKS</a>
         <a href="#about" style={linkStyle}>ABOUT</a>
         <a href="#exhibitions" style={linkStyle}>EXHIBITIONS</a>
