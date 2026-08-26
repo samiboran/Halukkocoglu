@@ -92,6 +92,25 @@ export async function saveSiteSettings(settings) {
   if (error) throw error
 }
 
+// --- categories ---------------------------------------------------------
+// tablo: categories (id bigint identity pk, name unique, parent, sort_order)
+// parent null ise üst kategori, doluysa üst kategorinin adı (alt kategori).
+// bkz. supabase_categories_migration.sql
+
+export async function fetchCategories() {
+  const { data, error } = await supabase
+    .from('categories')
+    .select('*')
+    .order('sort_order', { ascending: true })
+  if (error) throw error
+  return data
+}
+
+export async function updateCategorySortOrder(id, sort_order) {
+  const { error } = await supabase.from('categories').update({ sort_order }).eq('id', id)
+  if (error) throw error
+}
+
 // --- storage ---------------------------------------------------------
 // bucket: site-images (public) — Artı Poz'daki uploadToStorage ile aynı kalıp.
 

@@ -4,7 +4,7 @@ import Hero from '../components/Hero.jsx'
 import WorksGrid from '../components/WorksGrid.jsx'
 import Footer from '../components/Footer.jsx'
 import { fetchSiteData } from '../lib/fetchSiteData.js'
-import { latestWork, works as mockWorks, about as mockAbout, exhibitions as mockExhibitions, contact as mockContact } from '../lib/data.js'
+import { latestWork, works as mockWorks, about as mockAbout, exhibitions as mockExhibitions, contact as mockContact, categories as mockCategories } from '../lib/data.js'
 
 export default function Home() {
   const [data, setData] = useState({
@@ -13,6 +13,7 @@ export default function Home() {
     about: mockAbout,
     exhibitions: mockExhibitions,
     contact: mockContact,
+    categories: mockCategories,
   })
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export default function Home() {
     <div>
       <Navbar />
       <Hero work={data.hero} />
-      <WorksGrid items={data.works} />
+      <WorksGrid works={data.works} categories={data.categories} />
       <Footer about={data.about} exhibitions={data.exhibitions} contact={data.contact} />
     </div>
   )

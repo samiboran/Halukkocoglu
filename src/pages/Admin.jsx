@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { theme } from '../lib/theme.js'
-import { works as mockWorks, exhibitions as mockExhibitions, about as mockAbout, contact as mockContact, latestWork as mockHero } from '../lib/data.js'
+import { works as mockWorks, exhibitions as mockExhibitions, about as mockAbout, contact as mockContact, latestWork as mockHero, categories as mockCategories } from '../lib/data.js'
 import {
   supabase,
   fetchWorks,
@@ -11,6 +11,8 @@ import {
   deleteExhibition,
   fetchSiteSettings,
   saveSiteSettings,
+  fetchCategories,
+  updateCategorySortOrder,
   uploadToStorage,
   signOut,
 } from '../lib/supabase.js'
@@ -23,6 +25,7 @@ import {
 const TABS = [
   { id: 'ana-sayfa', label: 'Ana Sayfa' },
   { id: 'eserler', label: 'Eserler' },
+  { id: 'kategoriler', label: 'Kategoriler' },
   { id: 'sergiler', label: 'Sergiler' },
   { id: 'site-ayarlari', label: 'Site Ayarları' },
 ]
@@ -61,6 +64,17 @@ const input = {
 
 const primaryBtn = { ...sidebarBtn(true), width: 'auto', padding: '8px 16px' }
 const dangerBtn = { ...primaryBtn, background: '#B3261E' }
+
+const iconBtn = {
+  width: 26,
+  height: 26,
+  border: `1px solid ${theme.border}`,
+  borderRadius: 6,
+  background: theme.surface,
+  cursor: 'pointer',
+  fontSize: 12,
+  lineHeight: 1,
+}
 
 let tempKeySeq = 0
 function tempKey() {
@@ -148,13 +162,16 @@ function ImageDropzone({ imageUrl, onUploaded }) {
   )
 }
 
-function WorkRow({ work, onSaved, onDeleted }) {
+function WorkRow({ work, categories, onSaved, onDeleted }) {
   const [draft, setDraft] = useState(work)
   const [status, setStatus] = useState('')
 
   function set(field, value) {
     setDraft((d) => ({ ...d, [field]: value }))
   }
+
+  const topCategories = categories.filter((c) => !c.parent)
+  const subCategories = categories.filter((c) => c.parent === draft.category)
 
   async function handleSave() {
     if (!supabase) { onSaved(draft); setStatus('Yerel olarak güncellendi (Supabase bağlı değil)'); return }
@@ -187,6 +204,33 @@ function WorkRow({ work, onSaved, onDeleted }) {
         <input value={draft.year ?? ''} onChange={(e) => set('year', e.target.value)} placeholder="Yıl" style={{ ...input, flex: 1 }} />
         <input value={draft.material ?? ''} onChange={(e) => set('material', e.target.value)} placeholder="Malzeme" style={{ ...input, flex: 1 }} />
         <input value={draft.dims ?? ''} onChange={(e) => set('dims', e.target.value)} placeholder="Ölçü" style={{ ...input, flex: 1 }} />
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        <select value={draft.status || 'available'} onChange={(e) => set('status', e.target.value)} style={{ ...input, flex: 1 }}>
+          <option value="available">Available</option>
+          <option value="sold">Sold</option>
+        </select>
+        <select
+          value={draft.category || ''}
+          onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value, subcategory: '' }))}
+          style={{ ...input, flex: 1 }}
+        >
+          <option value="">Kategori seç</option>
+          {topCategories.map((c) => (
+            <option key={c.id} value={c.name}>{c.name}</option>
+          ))}
+        </select>
+        <select
+          value={draft.subcategory || ''}
+          onChange={(e) => set('subcategory', e.target.value)}
+          disabled={!subCategories.length}
+          style={{ ...input, flex: 1 }}
+        >
+          <option value="">{subCategories.length ? 'Alt kategori seç' : '(alt kategori yok)'}</option>
+          {subCategories.map((c) => (
+            <option key={c.id} value={c.name}>{c.name}</option>
+          ))}
+        </select>
       </div>
       <ImageDropzone imageUrl={draft.image_url} onUploaded={(url) => set('image_url', url)} />
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -246,10 +290,71 @@ function ExhibitionRow({ exhibition, onSaved, onDeleted }) {
   )
 }
 
+function CategoryRow({ cat, sub, onMove }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
+      <span style={{ flex: 1, fontFamily: theme.font.body, fontSize: sub ? 13 : 14, fontWeight: sub ? 500 : 700, color: sub ? theme.muted : theme.ink }}>
+        {cat.name}
+      </span>
+      <button style={iconBtn} onClick={() => onMove(-1)}>↑</button>
+      <button style={iconBtn} onClick={() => onMove(1)}>↓</button>
+    </div>
+  )
+}
+
+function CategoriesTab({ categories, setCategories }) {
+  const [status, setStatus] = useState('')
+  const topCategories = [...categories].filter((c) => !c.parent).sort((a, b) => a.sort_order - b.sort_order)
+
+  async function move(cat, direction) {
+    const siblings = categories.filter((c) => c.parent === cat.parent).sort((a, b) => a.sort_order - b.sort_order)
+    const index = siblings.findIndex((c) => c.id === cat.id)
+    const swapWith = siblings[index + direction]
+    if (!swapWith) return
+
+    const a = { ...cat, sort_order: swapWith.sort_order }
+    const b = { ...swapWith, sort_order: cat.sort_order }
+    setCategories((list) => list.map((c) => (c.id === a.id ? a : c.id === b.id ? b : c)))
+
+    if (!supabase) { setStatus('Yerel olarak güncellendi (Supabase bağlı değil)'); return }
+    setStatus('Kaydediliyor...')
+    try {
+      await Promise.all([updateCategorySortOrder(a.id, a.sort_order), updateCategorySortOrder(b.id, b.sort_order)])
+      setStatus('✓ Kaydedildi')
+    } catch (err) {
+      setStatus(`Hata: ${err.message}`)
+    }
+  }
+
+  return (
+    <div style={card}>
+      <h3 style={{ marginTop: 0 }}>Kategoriler</h3>
+      <p style={{ fontSize: 12, color: theme.muted, marginBottom: 16 }}>
+        Yukarı/aşağı ok ile sırayı değiştir — ana sayfadaki eser grupları bu sırayla gösterilir.
+      </p>
+      {topCategories.map((cat) => {
+        const subs = categories.filter((c) => c.parent === cat.name).sort((a, b) => a.sort_order - b.sort_order)
+        return (
+          <div key={cat.id} style={{ marginBottom: 8 }}>
+            <CategoryRow cat={cat} onMove={(dir) => move(cat, dir)} />
+            <div style={{ marginLeft: 20 }}>
+              {subs.map((sub) => (
+                <CategoryRow key={sub.id} cat={sub} sub onMove={(dir) => move(sub, dir)} />
+              ))}
+            </div>
+          </div>
+        )
+      })}
+      {status && <div style={{ fontSize: 12, color: theme.muted, marginTop: 8 }}>{status}</div>}
+    </div>
+  )
+}
+
 export default function Admin() {
   const [tab, setTab] = useState('ana-sayfa')
   const [works, setWorks] = useState(mockWorks)
   const [exhibitions, setExhibitions] = useState(mockExhibitions)
+  const [categories, setCategories] = useState(mockCategories)
   const [hero, setHero] = useState(mockHero)
   const [about, setAbout] = useState(mockAbout.text)
   const [contact, setContact] = useState(mockContact)
@@ -265,6 +370,14 @@ export default function Admin() {
       if (cancelled) return
       if (w) setWorks(w)
       if (ex) setExhibitions(ex)
+      // categories tablosu henüz migration'ı çalıştırılmadıysa yoksayılır,
+      // works/exhibitions/settings yüklenmesini engellemesin diye ayrı try/catch.
+      try {
+        const cats = await fetchCategories()
+        if (!cancelled && cats) setCategories(cats)
+      } catch (err) {
+        console.error('categories tablosu okunamadı (migration çalıştırıldı mı?):', err)
+      }
       if (settings) {
         setAbout(settings.about_text ?? mockAbout.text)
         setContact({
@@ -288,7 +401,7 @@ export default function Admin() {
   }, [])
 
   function addWork() {
-    setWorks((w) => [...w, { _key: tempKey(), id: null, title: '', year: new Date().getFullYear(), material: '', dims: '', image_url: '', sort_order: w.length }])
+    setWorks((w) => [...w, { _key: tempKey(), id: null, title: '', year: new Date().getFullYear(), material: '', dims: '', image_url: '', status: 'available', category: '', subcategory: '', category_sort: 0, sort_order: w.length }])
   }
 
   function addExhibition() {
@@ -369,12 +482,17 @@ export default function Admin() {
               <WorkRow
                 key={keyOf(w)}
                 work={w}
+                categories={categories}
                 onSaved={(saved) => setWorks((list) => list.map((x) => (keyOf(x) === keyOf(w) ? saved : x)))}
                 onDeleted={(key) => setWorks((list) => list.filter((x) => keyOf(x) !== key))}
               />
             ))}
             <button style={primaryBtn} onClick={addWork}>+ Yeni Eser</button>
           </div>
+        )}
+
+        {!loading && tab === 'kategoriler' && (
+          <CategoriesTab categories={categories} setCategories={setCategories} />
         )}
 
         {!loading && tab === 'sergiler' && (
