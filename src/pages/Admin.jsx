@@ -200,20 +200,20 @@ function WorkRow({ work, categories, onSaved, onDeleted }) {
   return (
     <div style={card}>
       <input value={draft.title} onChange={(e) => set('title', e.target.value)} placeholder="Başlık" style={{ ...input, display: 'block', width: '100%', marginBottom: 8 }} />
-      <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-        <input value={draft.year ?? ''} onChange={(e) => set('year', e.target.value)} placeholder="Yıl" style={{ ...input, flex: 1 }} />
-        <input value={draft.material ?? ''} onChange={(e) => set('material', e.target.value)} placeholder="Malzeme" style={{ ...input, flex: 1 }} />
-        <input value={draft.dims ?? ''} onChange={(e) => set('dims', e.target.value)} placeholder="Ölçü" style={{ ...input, flex: 1 }} />
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+        <input value={draft.year ?? ''} onChange={(e) => set('year', e.target.value)} placeholder="Yıl" style={{ ...input, flex: 1, minWidth: 100 }} />
+        <input value={draft.material ?? ''} onChange={(e) => set('material', e.target.value)} placeholder="Malzeme" style={{ ...input, flex: 1, minWidth: 100 }} />
+        <input value={draft.dims ?? ''} onChange={(e) => set('dims', e.target.value)} placeholder="Ölçü" style={{ ...input, flex: 1, minWidth: 100 }} />
       </div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-        <select value={draft.status || 'available'} onChange={(e) => set('status', e.target.value)} style={{ ...input, flex: 1 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+        <select value={draft.status || 'available'} onChange={(e) => set('status', e.target.value)} style={{ ...input, flex: 1, minWidth: 100 }}>
           <option value="available">Available</option>
           <option value="sold">Sold</option>
         </select>
         <select
           value={draft.category || ''}
           onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value, subcategory: '' }))}
-          style={{ ...input, flex: 1 }}
+          style={{ ...input, flex: 1, minWidth: 130 }}
         >
           <option value="">Kategori seç</option>
           {topCategories.map((c) => (
@@ -224,7 +224,7 @@ function WorkRow({ work, categories, onSaved, onDeleted }) {
           value={draft.subcategory || ''}
           onChange={(e) => set('subcategory', e.target.value)}
           disabled={!subCategories.length}
-          style={{ ...input, flex: 1 }}
+          style={{ ...input, flex: 1, minWidth: 130 }}
         >
           <option value="">{subCategories.length ? 'Alt kategori seç' : '(alt kategori yok)'}</option>
           {subCategories.map((c) => (
@@ -276,10 +276,10 @@ function ExhibitionRow({ exhibition, onSaved, onDeleted }) {
 
   return (
     <div style={card}>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
         <input value={draft.year ?? ''} onChange={(e) => set('year', e.target.value)} placeholder="Yıl" style={{ ...input, width: 90 }} />
-        <input value={draft.title} onChange={(e) => set('title', e.target.value)} placeholder="Başlık" style={{ ...input, flex: 1 }} />
-        <input value={draft.location ?? ''} onChange={(e) => set('location', e.target.value)} placeholder="Yer" style={{ ...input, width: 160 }} />
+        <input value={draft.title} onChange={(e) => set('title', e.target.value)} placeholder="Başlık" style={{ ...input, flex: 1, minWidth: 140 }} />
+        <input value={draft.location ?? ''} onChange={(e) => set('location', e.target.value)} placeholder="Yer" style={{ ...input, flex: 1, minWidth: 120 }} />
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button style={primaryBtn} onClick={handleSave}>Kaydet</button>
@@ -361,6 +361,7 @@ export default function Admin() {
   const [heroStatus, setHeroStatus] = useState('')
   const [settingsStatus, setSettingsStatus] = useState('')
   const [loading, setLoading] = useState(Boolean(supabase))
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     if (!supabase) return
@@ -433,22 +434,44 @@ export default function Admin() {
   }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: theme.bg, fontFamily: theme.font.body }}>
-      <aside style={{ width: 220, borderRight: `1px solid ${theme.border}`, padding: '24px 16px', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontFamily: theme.font.display, fontSize: 16, marginBottom: 20 }}>ADMIN</div>
-        {TABS.map((t) => (
-          <button key={t.id} style={sidebarBtn(tab === t.id)} onClick={() => setTab(t.id)}>
-            {t.label}
+    <div className="admin-shell" style={{ display: 'flex', minHeight: '100vh', background: theme.bg, fontFamily: theme.font.body }}>
+      <style>{`
+        .admin-menu-toggle { display: none; }
+        @media (max-width: 760px) {
+          .admin-shell { flex-direction: column; }
+          .admin-sidebar { width: 100% !important; border-right: none !important; border-bottom: 1px solid ${theme.border}; }
+          .admin-menu-toggle { display: inline-flex; }
+          .admin-nav.collapsed { display: none; }
+          .admin-main { max-width: 100% !important; }
+        }
+      `}</style>
+
+      <aside className="admin-sidebar" style={{ width: 220, borderRight: `1px solid ${theme.border}`, padding: '24px 16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+          <span style={{ fontFamily: theme.font.display, fontSize: 16 }}>ADMIN</span>
+          <button
+            className="admin-menu-toggle"
+            onClick={() => setMenuOpen((open) => !open)}
+            style={{ alignItems: 'center', justifyContent: 'center', width: 32, height: 32, border: `1px solid ${theme.border}`, borderRadius: 6, background: theme.surface, cursor: 'pointer', fontSize: 15 }}
+          >
+            {menuOpen ? '✕' : '☰'}
           </button>
-        ))}
-        {supabase && (
-          <button style={{ ...sidebarBtn(false), marginTop: 'auto' }} onClick={() => signOut()}>
-            Çıkış Yap
-          </button>
-        )}
+        </div>
+        <nav className={menuOpen ? 'admin-nav' : 'admin-nav collapsed'}>
+          {TABS.map((t) => (
+            <button key={t.id} style={sidebarBtn(tab === t.id)} onClick={() => { setTab(t.id); setMenuOpen(false) }}>
+              {t.label}
+            </button>
+          ))}
+          {supabase && (
+            <button style={sidebarBtn(false)} onClick={() => signOut()}>
+              Çıkış Yap
+            </button>
+          )}
+        </nav>
       </aside>
 
-      <main style={{ flex: 1, padding: 28, maxWidth: 760 }}>
+      <main className="admin-main" style={{ flex: 1, padding: 28, maxWidth: 760 }}>
         {!supabase && (
           <div style={{ ...card, background: '#FFF6E5', borderColor: '#E9C46A', fontSize: 13, color: theme.ink }}>
             Supabase henüz bağlanmadı — değişiklikler sadece bu oturumda, tarayıcı hafızasında tutuluyor.
@@ -463,10 +486,10 @@ export default function Admin() {
           <div style={card}>
             <h3 style={{ marginTop: 0 }}>Hero / Son Eser</h3>
             <input value={hero.title} onChange={(e) => setHero({ ...hero, title: e.target.value })} placeholder="Başlık" style={{ ...input, display: 'block', width: '100%', marginBottom: 8 }} />
-            <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-              <input value={hero.year ?? ''} onChange={(e) => setHero({ ...hero, year: e.target.value })} placeholder="Yıl" style={{ ...input, flex: 1 }} />
-              <input value={hero.material ?? ''} onChange={(e) => setHero({ ...hero, material: e.target.value })} placeholder="Malzeme" style={{ ...input, flex: 1 }} />
-              <input value={hero.dims ?? ''} onChange={(e) => setHero({ ...hero, dims: e.target.value })} placeholder="Ölçü" style={{ ...input, flex: 1 }} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+              <input value={hero.year ?? ''} onChange={(e) => setHero({ ...hero, year: e.target.value })} placeholder="Yıl" style={{ ...input, flex: 1, minWidth: 100 }} />
+              <input value={hero.material ?? ''} onChange={(e) => setHero({ ...hero, material: e.target.value })} placeholder="Malzeme" style={{ ...input, flex: 1, minWidth: 100 }} />
+              <input value={hero.dims ?? ''} onChange={(e) => setHero({ ...hero, dims: e.target.value })} placeholder="Ölçü" style={{ ...input, flex: 1, minWidth: 100 }} />
             </div>
             <ImageDropzone imageUrl={hero.image_url} onUploaded={(url) => setHero({ ...hero, image_url: url })} />
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
