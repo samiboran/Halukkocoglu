@@ -44,6 +44,25 @@ export async function deleteWork(id) {
   if (error) throw error
 }
 
+// is_featured tek eserde true olmalı (Hero'nun "Latest Work" metni buradan
+// gelir) — önce herkesi false yapıp sonra seçileni true yapar.
+export async function setFeaturedWork(id) {
+  const { error: clearError } = await supabase.from('works').update({ is_featured: false }).neq('id', id)
+  if (clearError) throw clearError
+  const { error: setError } = await supabase.from('works').update({ is_featured: true }).eq('id', id)
+  if (setError) throw setError
+}
+
+export async function clearFeaturedExcept(id) {
+  const { error } = await supabase.from('works').update({ is_featured: false }).neq('id', id)
+  if (error) throw error
+}
+
+export async function setWorkSelected(id, selected) {
+  const { error } = await supabase.from('works').update({ is_selected: selected }).eq('id', id)
+  if (error) throw error
+}
+
 // --- exhibitions ---------------------------------------------------------
 // tablo: exhibitions (id bigint identity pk, year, title, location,
 //                      sort_order, created_at)

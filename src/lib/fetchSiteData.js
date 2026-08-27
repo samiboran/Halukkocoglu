@@ -1,12 +1,37 @@
 import { supabase } from './supabase.js'
 import { latestWork as mockHero, works as mockWorks, about as mockAbout, exhibitions as mockExhibitions, contact as mockContact, categories as mockCategories } from './data.js'
 
+// Hero'nun başlık/malzeme/ölçü metni admin'de "Latest Work" olarak
+// işaretlenen eserden gelir; görsel ayrı (hero_image_url), eserin kendi
+// görseliyle aynı olmak zorunda değil. is_featured migration'ı henüz
+// çalıştırılmadıysa (kolon yok) featuredWork bulunamaz ve eski
+// site_settings hero_* metinlerine, o da yoksa mockHero'ya düşülür.
+function deriveHero(works, settings) {
+  const featuredWork = works.find((w) => w.is_featured)
+  return {
+    title: featuredWork?.title || settings.hero_title || mockHero.title,
+    year: featuredWork?.year || settings.hero_year || mockHero.year,
+    material: featuredWork?.material || settings.hero_material || mockHero.material,
+    dims: featuredWork?.dims || settings.hero_dims || mockHero.dims,
+    image_url: settings.hero_image_url || mockHero.image_url,
+  }
+}
+
+function mockSiteData() {
+  return {
+    hero: deriveHero(mockWorks, {}),
+    works: mockWorks,
+    about: mockAbout,
+    exhibitions: mockExhibitions,
+    contact: mockContact,
+    categories: mockCategories,
+  }
+}
+
 // Supabase bağlıysa gerçek veriyi çeker, değilse (env boşsa) mock veriye
 // düşer — Home.jsx bu sayede .env doldurulmadan da çalışır.
 export async function fetchSiteData() {
-  if (!supabase) {
-    return { hero: mockHero, works: mockWorks, about: mockAbout, exhibitions: mockExhibitions, contact: mockContact, categories: mockCategories }
-  }
+  if (!supabase) return mockSiteData()
 
   try {
     const [worksRes, exRes, settingsRes] = await Promise.all([
@@ -31,18 +56,11 @@ export async function fetchSiteData() {
     }
 
     const settings = Object.fromEntries((settingsRes.data || []).map((r) => [r.key, r.value]))
-
-    const hero = {
-      title: settings.hero_title || mockHero.title,
-      year: settings.hero_year || mockHero.year,
-      material: settings.hero_material || mockHero.material,
-      dims: settings.hero_dims || mockHero.dims,
-      image_url: settings.hero_image_url || mockHero.image_url,
-    }
+    const works = worksRes.data?.length ? worksRes.data : mockWorks
 
     return {
-      hero,
-      works: worksRes.data?.length ? worksRes.data : mockWorks,
+      hero: deriveHero(works, settings),
+      works,
       about: { text: settings.about_text || mockAbout.text },
       exhibitions: exRes.data?.length ? exRes.data : mockExhibitions,
       categories: categoriesData?.length ? categoriesData : mockCategories,
@@ -55,6 +73,6 @@ export async function fetchSiteData() {
     }
   } catch (err) {
     console.error('Supabase veri çekme hatası, mock veriye düşülüyor:', err)
-    return { hero: mockHero, works: mockWorks, about: mockAbout, exhibitions: mockExhibitions, contact: mockContact, categories: mockCategories }
+    return mockSiteData()
   }
 }

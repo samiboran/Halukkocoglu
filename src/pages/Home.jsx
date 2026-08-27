@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Navbar from '../components/Navbar.jsx'
 import Hero from '../components/Hero.jsx'
+import SelectedWorks from '../components/SelectedWorks.jsx'
 import WorksGrid from '../components/WorksGrid.jsx'
 import Footer from '../components/Footer.jsx'
 import { fetchSiteData } from '../lib/fetchSiteData.js'
@@ -26,6 +27,7 @@ export default function Home() {
     <div>
       <Navbar />
       <Hero work={data.hero} />
+      <SelectedWorks works={data.works} />
       <WorksGrid works={data.works} categories={data.categories} />
       <Footer about={data.about} exhibitions={data.exhibitions} contact={data.contact} />
     </div>

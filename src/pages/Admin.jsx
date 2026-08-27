@@ -6,6 +6,9 @@ import {
   fetchWorks,
   saveWork,
   deleteWork,
+  setFeaturedWork,
+  clearFeaturedExcept,
+  setWorkSelected,
   fetchExhibitions,
   saveExhibition,
   deleteExhibition,
@@ -162,7 +165,7 @@ function ImageDropzone({ imageUrl, onUploaded }) {
   )
 }
 
-function WorkRow({ work, categories, onSaved, onDeleted }) {
+function WorkRow({ work, categories, onSaved, onDeleted, onFeatured }) {
   const [draft, setDraft] = useState(work)
   const [status, setStatus] = useState('')
 
@@ -170,15 +173,31 @@ function WorkRow({ work, categories, onSaved, onDeleted }) {
     setDraft((d) => ({ ...d, [field]: value }))
   }
 
+  // Başka bir satır "Latest Work" seçilince bu satırın is_featured'ı
+  // parent state'te false'a düşer — draft kendi mount'unda donduğu için
+  // radio'nun eski checked durumunda kalmaması için senkronize ediyoruz.
+  useEffect(() => {
+    setDraft((d) => (d.is_featured === work.is_featured ? d : { ...d, is_featured: work.is_featured }))
+  }, [work.is_featured])
+
   const topCategories = categories.filter((c) => !c.parent)
   const subCategories = categories.filter((c) => c.parent === draft.category)
 
   async function handleSave() {
-    if (!supabase) { onSaved(draft); setStatus('Yerel olarak güncellendi (Supabase bağlı değil)'); return }
+    if (!supabase) {
+      onSaved(draft)
+      if (draft.is_featured) onFeatured(keyOf(draft))
+      setStatus('Yerel olarak güncellendi (Supabase bağlı değil)')
+      return
+    }
     setStatus('Kaydediliyor...')
     try {
       const saved = await saveWork(draft)
       onSaved({ ...saved, _key: draft._key })
+      if (saved.is_featured) {
+        await clearFeaturedExcept(saved.id)
+        onFeatured(saved.id)
+      }
       setStatus('✓ Kaydedildi')
     } catch (err) {
       setStatus(`Hata: ${err.message}`)
@@ -231,6 +250,16 @@ function WorkRow({ work, categories, onSaved, onDeleted }) {
             <option key={c.id} value={c.name}>{c.name}</option>
           ))}
         </select>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginBottom: 12 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: theme.muted, cursor: 'pointer' }}>
+          <input type="radio" name="is_featured" checked={Boolean(draft.is_featured)} onChange={() => set('is_featured', true)} />
+          Latest Work (Ana Sayfa)
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: theme.muted, cursor: 'pointer' }}>
+          <input type="checkbox" checked={Boolean(draft.is_selected)} onChange={(e) => set('is_selected', e.target.checked)} />
+          Selected Works'te göster
+        </label>
       </div>
       <ImageDropzone imageUrl={draft.image_url} onUploaded={(url) => set('image_url', url)} />
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -350,12 +379,76 @@ function CategoriesTab({ categories, setCategories }) {
   )
 }
 
+// Ana Sayfa'da hangi eserin Hero metnini (Latest Work) belirlediğini ve
+// hangi eserlerin Selected Works'te göründüğünü tek bir listeden yönetir —
+// her eseri tek tek Eserler sekmesinde açmak zorunda kalmadan.
+function HomePicksPanel({ works, setWorks }) {
+  const [status, setStatus] = useState('')
+
+  async function chooseFeatured(work) {
+    const id = keyOf(work)
+    setWorks((list) => list.map((w) => ({ ...w, is_featured: keyOf(w) === id })))
+    if (!supabase || !work.id) { setStatus('Yerel olarak güncellendi (Supabase bağlı değil ya da eser henüz kaydedilmedi)'); return }
+    setStatus('Kaydediliyor...')
+    try {
+      await setFeaturedWork(work.id)
+      setStatus('✓ Latest Work güncellendi')
+    } catch (err) {
+      setStatus(`Hata: ${err.message}`)
+    }
+  }
+
+  async function toggleSelected(work) {
+    const id = keyOf(work)
+    const nextValue = !work.is_selected
+    setWorks((list) => list.map((w) => (keyOf(w) === id ? { ...w, is_selected: nextValue } : w)))
+    if (!supabase || !work.id) { setStatus('Yerel olarak güncellendi (Supabase bağlı değil ya da eser henüz kaydedilmedi)'); return }
+    setStatus('Kaydediliyor...')
+    try {
+      await setWorkSelected(work.id, nextValue)
+      setStatus('✓ Kaydedildi')
+    } catch (err) {
+      setStatus(`Hata: ${err.message}`)
+    }
+  }
+
+  const selectedCount = works.filter((w) => w.is_selected).length
+
+  return (
+    <div style={card}>
+      <h3 style={{ marginTop: 0 }}>Latest Work &amp; Selected Works</h3>
+      <p style={{ fontSize: 12, color: theme.muted, marginBottom: 16 }}>
+        <strong>Latest Work</strong> — Hero'daki büyük görselin başlık/malzeme/ölçü metnini bu eserden alır (tek seçim).{' '}
+        <strong>Selected Works</strong> — ana sayfadaki "Selected Works" bölümünde gösterilir ({selectedCount} seçili, önerilen: 4).
+        Eser henüz kaydedilmediyse (Eserler sekmesinde önce Kaydet'e basılmadıysa) burada seçilemez.
+      </p>
+      {works.length === 0 && <div style={{ fontSize: 13, color: theme.muted }}>Henüz eser eklenmedi.</div>}
+      {works.map((w) => (
+        <div key={keyOf(w)} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: `1px solid ${theme.border}` }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: theme.muted, cursor: w.id ? 'pointer' : 'not-allowed' }}>
+            <input type="radio" name="home-featured" disabled={!w.id} checked={Boolean(w.is_featured)} onChange={() => chooseFeatured(w)} />
+            Latest Work
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: theme.muted, cursor: w.id ? 'pointer' : 'not-allowed' }}>
+            <input type="checkbox" disabled={!w.id} checked={Boolean(w.is_selected)} onChange={() => toggleSelected(w)} />
+            Selected
+          </label>
+          <span style={{ flex: 1, fontSize: 13, color: theme.ink, minWidth: 120 }}>
+            {w.title || '(başlıksız)'}{w.year ? `, ${w.year}` : ''}
+          </span>
+        </div>
+      ))}
+      {status && <div style={{ fontSize: 12, color: theme.muted, marginTop: 8 }}>{status}</div>}
+    </div>
+  )
+}
+
 export default function Admin() {
   const [tab, setTab] = useState('ana-sayfa')
   const [works, setWorks] = useState(mockWorks)
   const [exhibitions, setExhibitions] = useState(mockExhibitions)
   const [categories, setCategories] = useState(mockCategories)
-  const [hero, setHero] = useState(mockHero)
+  const [heroImage, setHeroImage] = useState(mockHero.image_url)
   const [about, setAbout] = useState(mockAbout.text)
   const [contact, setContact] = useState(mockContact)
   const [heroStatus, setHeroStatus] = useState('')
@@ -387,13 +480,7 @@ export default function Admin() {
           whatsapp: settings.contact_whatsapp ?? mockContact.whatsapp,
           location: settings.contact_location ?? mockContact.location,
         })
-        setHero({
-          title: settings.hero_title ?? mockHero.title,
-          year: settings.hero_year ?? mockHero.year,
-          material: settings.hero_material ?? mockHero.material,
-          dims: settings.hero_dims ?? mockHero.dims,
-          image_url: settings.hero_image_url ?? mockHero.image_url,
-        })
+        setHeroImage(settings.hero_image_url || mockHero.image_url)
       }
       setLoading(false)
     }
@@ -402,7 +489,7 @@ export default function Admin() {
   }, [])
 
   function addWork() {
-    setWorks((w) => [...w, { _key: tempKey(), id: null, title: '', year: new Date().getFullYear(), material: '', dims: '', image_url: '', status: 'available', category: '', subcategory: '', category_sort: 0, sort_order: w.length }])
+    setWorks((w) => [...w, { _key: tempKey(), id: null, title: '', year: new Date().getFullYear(), material: '', dims: '', image_url: '', status: 'available', category: '', subcategory: '', category_sort: 0, sort_order: w.length, is_featured: false, is_selected: false }])
   }
 
   function addExhibition() {
@@ -410,11 +497,10 @@ export default function Admin() {
   }
 
   async function handleSaveHero() {
-    const settings = { hero_title: hero.title, hero_year: hero.year, hero_material: hero.material, hero_dims: hero.dims, hero_image_url: hero.image_url }
     if (!supabase) { setHeroStatus('Yerel olarak güncellendi (Supabase bağlı değil)'); return }
     setHeroStatus('Kaydediliyor...')
     try {
-      await saveSiteSettings(settings)
+      await saveSiteSettings({ hero_image_url: heroImage })
       setHeroStatus('✓ Kaydedildi')
     } catch (err) {
       setHeroStatus(`Hata: ${err.message}`)
@@ -483,20 +569,21 @@ export default function Admin() {
         {loading && <div style={card}>Yükleniyor...</div>}
 
         {!loading && tab === 'ana-sayfa' && (
-          <div style={card}>
-            <h3 style={{ marginTop: 0 }}>Hero / Son Eser</h3>
-            <input value={hero.title} onChange={(e) => setHero({ ...hero, title: e.target.value })} placeholder="Başlık" style={{ ...input, display: 'block', width: '100%', marginBottom: 8 }} />
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-              <input value={hero.year ?? ''} onChange={(e) => setHero({ ...hero, year: e.target.value })} placeholder="Yıl" style={{ ...input, flex: 1, minWidth: 100 }} />
-              <input value={hero.material ?? ''} onChange={(e) => setHero({ ...hero, material: e.target.value })} placeholder="Malzeme" style={{ ...input, flex: 1, minWidth: 100 }} />
-              <input value={hero.dims ?? ''} onChange={(e) => setHero({ ...hero, dims: e.target.value })} placeholder="Ölçü" style={{ ...input, flex: 1, minWidth: 100 }} />
+          <>
+            <div style={card}>
+              <h3 style={{ marginTop: 0 }}>Hero Görseli</h3>
+              <p style={{ fontSize: 12, color: theme.muted, marginBottom: 12 }}>
+                Başlık/malzeme/ölçü metni artık aşağıdaki "Latest Work" seçiminden geliyor —
+                burada sadece Hero'nun büyük fotoğrafını yönetiyorsun.
+              </p>
+              <ImageDropzone imageUrl={heroImage} onUploaded={(url) => setHeroImage(url)} />
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <button style={primaryBtn} onClick={handleSaveHero}>Kaydet</button>
+                {heroStatus && <span style={{ fontSize: 12, color: theme.muted }}>{heroStatus}</span>}
+              </div>
             </div>
-            <ImageDropzone imageUrl={hero.image_url} onUploaded={(url) => setHero({ ...hero, image_url: url })} />
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button style={primaryBtn} onClick={handleSaveHero}>Kaydet</button>
-              {heroStatus && <span style={{ fontSize: 12, color: theme.muted }}>{heroStatus}</span>}
-            </div>
-          </div>
+            <HomePicksPanel works={works} setWorks={setWorks} />
+          </>
         )}
 
         {!loading && tab === 'eserler' && (
@@ -508,6 +595,7 @@ export default function Admin() {
                 categories={categories}
                 onSaved={(saved) => setWorks((list) => list.map((x) => (keyOf(x) === keyOf(w) ? saved : x)))}
                 onDeleted={(key) => setWorks((list) => list.filter((x) => keyOf(x) !== key))}
+                onFeatured={(id) => setWorks((list) => list.map((x) => ({ ...x, is_featured: keyOf(x) === id })))}
               />
             ))}
             <button style={primaryBtn} onClick={addWork}>+ Yeni Eser</button>

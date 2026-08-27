@@ -12,10 +12,10 @@ export const latestWork = {
 }
 
 export const works = [
-  { id: 1, title: 'Untitled', year: 2024, material: 'Ceramic', dims: '58 × 30 × 28 cm', image_url: '/placeholder-1.jpg', status: 'available', category: 'Vessels', subcategory: 'Ancient-Inspired Sculptural Vessels', category_sort: 0 },
-  { id: 2, title: 'Untitled', year: 2024, material: 'Ceramic', dims: '34 × 26 × 18 cm', image_url: '/placeholder-2.jpg', status: 'sold', category: 'Vessels', subcategory: 'Animal-Headed Vessels', category_sort: 0 },
-  { id: 3, title: 'Untitled Vessel', year: 2024, material: 'Ceramic', dims: '65 × 32 × 32 cm', image_url: '/placeholder-3.jpg', status: 'available', category: 'Bowls & Plates', subcategory: 'Organic Bowls', category_sort: 0 },
-  { id: 4, title: 'Bowl with Heads', year: 2024, material: 'Ceramic', dims: '28 × 40 × 28 cm', image_url: '/placeholder-4.jpg', status: 'available', category: 'Heads & Busts', subcategory: null, category_sort: 0 },
+  { id: 1, title: 'Untitled', year: 2024, material: 'Ceramic', dims: '58 × 30 × 28 cm', image_url: '/placeholder-1.jpg', status: 'available', category: 'Vessels', subcategory: 'Ancient-Inspired Sculptural Vessels', category_sort: 0, is_featured: true, is_selected: true },
+  { id: 2, title: 'Untitled', year: 2024, material: 'Ceramic', dims: '34 × 26 × 18 cm', image_url: '/placeholder-2.jpg', status: 'sold', category: 'Vessels', subcategory: 'Animal-Headed Vessels', category_sort: 0, is_featured: false, is_selected: true },
+  { id: 3, title: 'Untitled Vessel', year: 2024, material: 'Ceramic', dims: '65 × 32 × 32 cm', image_url: '/placeholder-3.jpg', status: 'available', category: 'Bowls & Plates', subcategory: 'Organic Bowls', category_sort: 0, is_featured: false, is_selected: true },
+  { id: 4, title: 'Bowl with Heads', year: 2024, material: 'Ceramic', dims: '28 × 40 × 28 cm', image_url: '/placeholder-4.jpg', status: 'available', category: 'Heads & Busts', subcategory: null, category_sort: 0, is_featured: false, is_selected: true },
 ]
 
 // tablo: categories (id, name, parent, sort_order) — parent null ise üst
