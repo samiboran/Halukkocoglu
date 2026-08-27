@@ -3,6 +3,7 @@ import { theme } from '../lib/theme.js'
 export default function Hero({ work }) {
   return (
     <section
+      className="hero-section"
       style={{
         position: 'relative',
         minHeight: '78vh',
@@ -13,6 +14,11 @@ export default function Hero({ work }) {
         alignItems: 'flex-end',
       }}
     >
+      <style>{`
+        @media (max-width: 640px) {
+          .hero-section { min-height: 46vh !important; }
+        }
+      `}</style>
       <div style={{ padding: '48px 32px', color: '#fff', maxWidth: 560 }}>
         <div style={{ fontFamily: theme.font.body, fontSize: 11, letterSpacing: '0.2em', opacity: 0.85, marginBottom: 10 }}>
           LATEST WORK
