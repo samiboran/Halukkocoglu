@@ -1,4 +1,5 @@
--- Supabase SQL Editor'da bir kere çalıştır (Project → SQL Editor → New query → Run)
+-- Supabase SQL Editor'da çalıştır (Project → SQL Editor → New query → Run)
+-- Yeniden çalıştırmak güvenli — kolon/tablo/policy zaten varsa hata vermeden atlar.
 -- works'e durum + kategori kolonları, ve kategori/alt kategori sırasını
 -- tutan ayrı bir categories tablosu ekler.
 
@@ -23,11 +24,13 @@ create table if not exists categories (
 
 alter table categories enable row level security;
 
+drop policy if exists "public can read categories" on categories;
 create policy "public can read categories"
   on categories for select
   to anon, authenticated
   using (true);
 
+drop policy if exists "authenticated can write categories" on categories;
 create policy "authenticated can write categories"
   on categories for all
   to authenticated

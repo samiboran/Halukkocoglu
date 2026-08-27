@@ -1,4 +1,5 @@
--- Supabase SQL Editor'da bir kere çalıştır (Project → SQL Editor → New query → Run)
+-- Supabase SQL Editor'da çalıştır (Project → SQL Editor → New query → Run)
+-- Yeniden çalıştırmak güvenli — tablo/policy zaten varsa hata vermeden atlar.
 -- Bu, Artı Poz'daki "public role" RLS kalıbıyla aynı mantık:
 -- herkes OKUYABİLİR (site public), sadece admin YAZABİLİR/DÜZENLEYEBİLİR.
 
@@ -16,11 +17,13 @@ create table if not exists works (
 
 alter table works enable row level security;
 
+drop policy if exists "public can read works" on works;
 create policy "public can read works"
   on works for select
   to anon, authenticated
   using (true);
 
+drop policy if exists "authenticated can write works" on works;
 create policy "authenticated can write works"
   on works for all
   to authenticated
@@ -39,11 +42,13 @@ create table if not exists exhibitions (
 
 alter table exhibitions enable row level security;
 
+drop policy if exists "public can read exhibitions" on exhibitions;
 create policy "public can read exhibitions"
   on exhibitions for select
   to anon, authenticated
   using (true);
 
+drop policy if exists "authenticated can write exhibitions" on exhibitions;
 create policy "authenticated can write exhibitions"
   on exhibitions for all
   to authenticated
@@ -58,11 +63,13 @@ create table if not exists site_settings (
 
 alter table site_settings enable row level security;
 
+drop policy if exists "public can read site_settings" on site_settings;
 create policy "public can read site_settings"
   on site_settings for select
   to anon, authenticated
   using (true);
 
+drop policy if exists "authenticated can write site_settings" on site_settings;
 create policy "authenticated can write site_settings"
   on site_settings for all
   to authenticated
