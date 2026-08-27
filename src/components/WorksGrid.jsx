@@ -50,10 +50,10 @@ function WorkCard({ work }) {
         style={{
           position: 'relative',
           aspectRatio: '1 / 1',
+          backgroundColor: '#ddd',
           backgroundImage: `url(${work.image_url})`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
-          background: '#ddd',
           marginBottom: 12,
         }}
       >
