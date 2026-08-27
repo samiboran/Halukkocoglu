@@ -16,11 +16,30 @@ alter table works add constraint works_status_check check (status in ('available
 -- Alt kategoriler parent'ta üst kategorinin adını taşır (ör. 'Vessels');
 -- üst kategorilerde parent null'dır.
 create table if not exists categories (
-  id bigint generated always as identity primary key,
-  name text not null unique,
-  parent text,
-  sort_order int not null default 0
+  id bigint generated always as identity primary key
 );
+
+-- Tablo daha önce eksik/farklı bir şemayla oluşmuş olabilir — eksik
+-- kolonları tek tek tamamlıyoruz (create table if not exists var olan
+-- tabloya kolon eklemez).
+alter table categories add column if not exists name text;
+alter table categories add column if not exists parent text;
+alter table categories add column if not exists sort_order int not null default 0;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from information_schema.table_constraints tc
+    join information_schema.constraint_column_usage ccu
+      on tc.constraint_name = ccu.constraint_name
+    where tc.table_name = 'categories'
+      and tc.constraint_type = 'UNIQUE'
+      and ccu.column_name = 'name'
+  ) then
+    alter table categories add constraint categories_name_key unique (name);
+  end if;
+end $$;
 
 alter table categories enable row level security;
 
