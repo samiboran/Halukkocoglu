@@ -22,7 +22,7 @@ export default function SelectedWorks({ works }) {
         </a>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 24 }}>
         {selected.map((w) => (
           <div key={w.id ?? w._key}>
             <div

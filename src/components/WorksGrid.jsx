@@ -133,7 +133,7 @@ export default function WorksGrid({ works, categories }) {
                   {sub.name}
                 </div>
               )}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 24 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 24 }}>
                 {sub.works.map((w) => (
                   <WorkCard key={w.id ?? w._key} work={w} />
                 ))}
