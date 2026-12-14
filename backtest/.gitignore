@@ -1,0 +1,8 @@
+# Large, fully regenerable files (see README / rapor.md). sha256 of the inputs in data/MANIFEST.csv.
+data/*_5m.csv.gz
+data/*_15m.csv.gz
+results/trades.csv.gz
+results/random.csv.gz
+results/islemler_Sweep_5m.csv.gz
+results/islemler_Sweep_15m.csv.gz
+__pycache__/
